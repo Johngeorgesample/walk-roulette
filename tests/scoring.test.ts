@@ -43,11 +43,17 @@ test('streets already walked lose to new ones', () => {
   assert.equal(winner(candidate(), candidate({ line: block(SIDE, 2000) }), [block(SIDE)]), 1);
 });
 
-test('unnamed paths with no surface data lose to ordinary streets, but surfaced paths are fine', () => {
-  const sparse = measure(candidate({ wayTypes: [[0, 4, 4]], surfaces: [[0, 4, 0]] }), 3, []);
-  const surfaced = measure(candidate({ wayTypes: [[0, 4, 4]], surfaces: [[0, 4, 10]] }), 3, []);
-  assert.ok(sparse.sparsePath > 0.99);
-  assert.equal(surfaced.sparsePath, 0);
+test('a short unpaved cut-through loses to a loop that misses the time by a bit more', () => {
+  const cutThrough = candidate({ line: [[0, 0], [70 * M, 0], ...block(SIDE).slice(1)], wayTypes: [[0, 5, 7]], surfaces: [[0, 1, 2], [1, 5, 3]] });
+  assert.equal(winner(cutThrough, candidate({ distance: SIDE * 4 * 1.25 })), 1);
+});
+
+test('bare paths count as rough, but gravel trails and sidewalks with no surface listed do not', () => {
+  const rough = (wayType: number, surface: number) =>
+    measure(candidate({ wayTypes: [[0, 4, wayType]], surfaces: [[0, 4, surface]] }), 3, []).roughPath > 0;
+  assert.ok(rough(4, 0));
+  assert.ok(!rough(4, 10));
+  assert.ok(!rough(7, 0));
 });
 
 test('a time near the target beats small flaws', () => {

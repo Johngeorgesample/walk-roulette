@@ -39,6 +39,6 @@ export function play(game: Game, event: GameEvent): Game {
     case 'accept':
       return game.phase === 'result' ? { phase: 'walking', found: game.found } : game;
     case 'finish':
-      return game.phase === 'walking' ? { phase: 'choose' } : game;
+      return game.phase === 'walking' || game.phase === 'result' ? { phase: 'choose' } : game;
   }
 }

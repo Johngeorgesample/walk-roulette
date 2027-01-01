@@ -10,17 +10,22 @@ export type Loop = {
   walked: number;
   majorRoad: number;
   connectorRoad: number;
-  sparsePath: number;
+  roughPath: number;
 };
 
 const MAJOR_ROAD = 1;
 const CONNECTOR_ROAD = 2;
 const PATH = 4;
+const FOOTWAY = 7;
 const UNKNOWN_SURFACE = 0;
+// Unpaved, dirt, ground, sand, grass. Gravel is left out because it usually means a maintained trail.
+const LOOSE_SURFACES = [2, 11, 12, 15, 17];
 
 // Missing the time by 100% costs 3; the rest are costs for a loop made entirely of that thing.
-// The sparse-path cost stays low because real park trails are often mapped without details too.
-const WEIGHTS = { time: 3, repeated: 1.5, walked: 1, majorRoad: 3, connectorRoad: 0.5, sparsePath: 0.5 };
+const WEIGHTS = { time: 3, repeated: 1.5, walked: 1, majorRoad: 3, connectorRoad: 0.5 };
+// Flat, because one short cut-through that isn't there ruins the whole loop.
+// In a park every loop pays it, so trails still win there.
+const ROUGH_PATH_COST = 1;
 
 const valueAt = (runs: Run[], index: number) => runs.find(([from, to]) => index >= from && index < to)?.[2];
 
@@ -35,6 +40,11 @@ function shareWhere({ line }: Candidate, matches: (index: number) => boolean): n
   return total ? matched / total : 0;
 }
 
+// A footway with no surface listed is usually a sidewalk, so only a bare path counts as rough.
+const isRough = (wayType?: number, surface?: number) =>
+  (wayType === PATH && surface === UNKNOWN_SURFACE) ||
+  ((wayType === PATH || wayType === FOOTWAY) && LOOSE_SURFACES.includes(surface!));
+
 export const minutesFor = (distance: number, mph: number) => (distance / METERS_PER_MILE / mph) * 60;
 
 export function measure(candidate: Candidate, mph: number, walkedLines: LngLat[][]): Loop {
@@ -48,7 +58,7 @@ export function measure(candidate: Candidate, mph: number, walkedLines: LngLat[]
     walked: overlapShare(line, walkedLines),
     majorRoad: shareWhere(candidate, wayType(MAJOR_ROAD)),
     connectorRoad: shareWhere(candidate, wayType(CONNECTOR_ROAD)),
-    sparsePath: shareWhere(candidate, (i) => wayType(PATH)(i) && valueAt(surfaces, i) === UNKNOWN_SURFACE),
+    roughPath: shareWhere(candidate, (i) => isRough(valueAt(wayTypes, i), valueAt(surfaces, i))),
   };
 }
 
@@ -57,7 +67,8 @@ export const timeMiss = (loop: Loop, targetMinutes: number) => Math.abs(loop.min
 export function cost(loop: Loop, targetMinutes: number): number {
   const { time, ...shares } = WEIGHTS;
   const traits = Object.keys(shares) as (keyof typeof shares)[];
-  return traits.reduce((sum, trait) => sum + shares[trait] * loop[trait], time * timeMiss(loop, targetMinutes));
+  const fixed = time * timeMiss(loop, targetMinutes) + (loop.roughPath > 0 ? ROUGH_PATH_COST : 0);
+  return traits.reduce((sum, trait) => sum + shares[trait] * loop[trait], fixed);
 }
 
 export function pickBest(loops: Loop[], targetMinutes: number, previous?: Loop): Loop | undefined {

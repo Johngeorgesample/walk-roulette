@@ -31,17 +31,17 @@ function roadNotes(loop: Loop): string[] {
   const notes: [number, (mi: string) => string][] = [
     [stretch(loop.majorRoad), (mi) => `About ${mi} mi on main roads.`],
     [stretch(loop.connectorRoad), (mi) => `About ${mi} mi on through roads.`],
-    [stretch(loop.sparsePath), (mi) => `About ${mi} mi on paths the map knows little about. They may not be there.`],
   ];
-  return notes.filter(([mi]) => mi >= WORTH_MENTIONING_MI).map(([mi, describe]) => describe(mi.toFixed(1)));
+  const roads = notes.filter(([mi]) => mi >= WORTH_MENTIONING_MI).map(([mi, describe]) => describe(mi.toFixed(1)));
+  return loop.roughPath > 0 ? [...roads, 'Uses an unpaved or barely mapped path. It may not be there.'] : roads;
 }
 
 const LoopFacts = ({ loop }: { loop: Loop }) => (
   <p className="facts"><strong>{Math.round(loop.minutes)} min</strong> <span>{inMiles(loop.distance).toFixed(1)} miles</span></p>
 );
 
-type ResultProps = { found: Found; final: boolean; onAccept: () => void; onReroll: () => void };
-function Result({ found: { loop, targetMinutes }, final, onAccept, onReroll }: ResultProps) {
+type ResultProps = { found: Found; final: boolean; onAccept: () => void; onReroll: () => void; onCancel: () => void };
+function Result({ found: { loop, targetMinutes }, final, onAccept, onReroll, onCancel }: ResultProps) {
   return (
     <>
       {timeMiss(loop, targetMinutes) > CLOSE_ENOUGH && <p className="notice">Closest I could find to {targetMinutes} min</p>}
@@ -49,6 +49,7 @@ function Result({ found: { loop, targetMinutes }, final, onAccept, onReroll }: R
       <p className="small">{roadNotes(loop).join(' ')} Sidewalks and crossings aren't checked.</p>
       <button className="primary big" onClick={onAccept}>Walk this loop</button>
       {final ? <p className="small">That was your re-roll. This one's final.</p> : <button onClick={onReroll}>Use my one re-roll</button>}
+      <button onClick={onCancel}>Cancel walk</button>
     </>
   );
 }
@@ -199,13 +200,13 @@ export function App() {
         ) : game.phase === 'spinning' ? (
           <h1>Where to?</h1>
         ) : game.phase === 'result' ? (
-          <Result found={game.found} final={game.final} onAccept={() => { setNotice(''); dispatch({ type: 'accept' }); }} onReroll={() => reroll(game.found)} />
+          <Result found={game.found} final={game.final} onAccept={() => { setNotice(''); dispatch({ type: 'accept' }); }} onReroll={() => reroll(game.found)} onCancel={() => endWalk('')} />
         ) : (
           <>
             <LoopFacts loop={game.found.loop} />
             <p className="small" role="status">{LIVE_STATUS[live.status]}</p>
             <button className="primary big" onClick={() => walkedIt(game.found)}>Walked it</button>
-            <button onClick={() => endWalk('')}>End without saving</button>
+            <button onClick={() => endWalk('')}>Cancel walk</button>
           </>
         )}
       </div>

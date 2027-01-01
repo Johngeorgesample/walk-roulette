@@ -66,6 +66,23 @@ test('spin, re-roll once, walk it, and find it in history', async ({ page, conte
   await expect(page.getByRole('listitem').filter({ hasText: '44 min' })).toBeVisible();
 });
 
+test('a walk can be cancelled from the result or partway, without being saved', async ({ page, context }, info) => {
+  await allowLocation(context);
+  await mockLoops(page, 21, 22);
+  await page.goto('/');
+  await button(page, 'Spin').click();
+  await expect(button(page, 'Cancel walk')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('result.png') });
+  await button(page, 'Cancel walk').click();
+
+  await button(page, 'Spin').click();
+  await button(page, 'Walk this loop').click();
+  await button(page, 'Cancel walk').click();
+  await expect(button(page, 'Spin')).toBeVisible();
+  await button(page, 'Walks & settings').click();
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+});
+
 test('denied location leads to dropping a pin', async ({ page }) => {
   await mockLoops(page, 12);
   await page.addInitScript(() => {
