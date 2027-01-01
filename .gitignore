@@ -1,0 +1,6 @@
+.env
+.netlify/
+deno.lock
+dist/
+out/
+node_modules/
