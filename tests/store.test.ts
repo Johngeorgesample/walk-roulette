@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DEFAULT_PREFS } from '../src/prefs.ts';
 import { type Data, emptyData, loadData, mergeData, parseData, saveData, type Walk } from '../src/store.ts';
 import { fakeStorage } from './fake-storage.ts';
 
@@ -10,9 +11,15 @@ const data = (overrides: Partial<Data>): Data => ({ ...emptyData(), ...overrides
 
 test('saved walks survive a reload', () => {
   const storage = fakeStorage();
-  const saved = data({ walks: [walk('a', '01')], mph: 2.5 });
+  const saved = data({ walks: [walk('a', '01')], mph: 2.5, prefs: { ...DEFAULT_PREFS, incline: 'hilly', nearWater: true } });
   saveData(storage, saved);
   assert.deepEqual(loadData(storage), saved);
+});
+
+test('older exports without prefs still import with default prefs', () => {
+  const legacy = JSON.stringify({ version: 1, mph: 3, walks: [walk('a', '01')], blocks: [] });
+  const parsed = parseData(legacy);
+  assert.deepEqual(parsed.prefs, DEFAULT_PREFS);
 });
 
 test('unreadable data is set aside instead of being overwritten', () => {
@@ -35,6 +42,7 @@ test('import rejects files that would break the app', () => {
     JSON.stringify({ ...emptyData(), mph: 0 }),
     JSON.stringify({ ...emptyData(), walks: [{ ...walk('a', '01'), line: [[500, 40], [0, 0]] }] }),
     JSON.stringify({ ...emptyData(), blocks: [{ id: 'x', name: 'x', radius: 12, points: [] }] }),
+    JSON.stringify({ ...emptyData(), prefs: { ...DEFAULT_PREFS, incline: 'vertical' } }),
   ];
   for (const text of broken) assert.throws(() => parseData(text), text);
 });

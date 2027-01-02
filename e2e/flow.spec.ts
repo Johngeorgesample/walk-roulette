@@ -168,4 +168,70 @@ test('nothing overflows an iPhone screen, and controls are easy to hit', async (
     const box = await control.boundingBox();
     if (box) expect(box.height).toBeGreaterThanOrEqual(44);
   }
+  await button(page, 'Walks & settings').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (const control of await page.locator('dialog button').all()) {
+    const box = await control.boundingBox();
+    if (box) expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('walk preferences persist, adjust units, send prefs on spin, and render pit stop and elevation', async ({ page, context }) => {
+  await allowLocation(context);
+  await page.route('**/api/loops', (route) =>
+    route.fulfill({
+      json: [
+        {
+          ...squareLoop(40),
+          ascent: 45,
+          waterShare: 0.25,
+          pitStop: { name: 'Commonplace Coffee', kind: 'coffee', point: [HERE.longitude + 0.002, HERE.latitude + 0.002] },
+        },
+      ],
+    }),
+  );
+
+  await page.goto('/');
+  await button(page, 'Green').click();
+  await button(page, 'Hilly').click();
+  await button(page, 'Coffee stop').click();
+  await button(page, 'More (3)').click();
+  await button(page, 'Miles').click();
+  await button(page, 'Done').click();
+
+  await expect(page.getByText('How far do you want to go?')).toBeVisible();
+  await button(page, '2 mi').click();
+
+  const reqPromise = page.waitForRequest('**/api/loops');
+  await button(page, 'Spin').click();
+  const body = (await reqPromise).postDataJSON();
+  expect(body.prefs).toMatchObject({ setting: 'nature', incline: 'hilly', pitStop: 'coffee', targetUnit: 'miles' });
+
+  await expect(page.getByText('↑ 148 ft')).toBeVisible();
+  await expect(page.getByText('Commonplace Coffee')).toBeVisible();
+  await expect(page.locator('.pit-stop-marker')).toBeVisible();
+});
+
+test('map stays minimal on a phone until the user spins, picks from a pin, or blocks a street', async ({ page, context }) => {
+  await allowLocation(context);
+  await mockLoops(page, 20);
+  await page.goto('/');
+
+  const stageHeight = () => page.locator('.stage').boundingBox().then((b) => b!.height);
+  expect(await stageHeight()).toBeLessThanOrEqual(110);
+  await expect(button(page, 'Spin')).toBeInViewport({ ratio: 1 });
+
+  await button(page, 'From a pin').click();
+  expect(await stageHeight()).toBeGreaterThanOrEqual(260);
+  await button(page, 'From here').click();
+  expect(await stageHeight()).toBeLessThanOrEqual(110);
+
+  await button(page, 'Block a street').click();
+  expect(await stageHeight()).toBeGreaterThanOrEqual(260);
+  await button(page, 'Cancel').click();
+  expect(await stageHeight()).toBeLessThanOrEqual(110);
+
+  await button(page, 'Spin').click();
+  await expect(button(page, 'Walk this loop')).toBeVisible();
+  expect(await stageHeight()).toBeGreaterThanOrEqual(200);
 });

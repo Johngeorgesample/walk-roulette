@@ -1,9 +1,10 @@
 import { type Game, undoSpin } from './game.ts';
 import type { Circle, LngLat } from './metrics.ts';
+import { DEFAULT_PREFS, isWalkPrefs, type WalkPrefs } from './prefs.ts';
 
 export type Walk = { id: string; walkedAt: string; targetMinutes: number; distance: number; minutes: number; line: LngLat[] };
 export type Block = { id: string; name: string; radius: number; points: LngLat[] };
-export type Data = { version: 1; mph: number; walks: Walk[]; blocks: Block[] };
+export type Data = { version: 1; mph: number; walks: Walk[]; blocks: Block[]; prefs: WalkPrefs };
 
 export const MPH = { min: 1.5, max: 5, step: 0.25, default: 3 };
 export const BLOCK_RADIUS = { street: 12, areaMin: 50, areaMax: 500 };
@@ -11,7 +12,7 @@ export const BLOCK_RADIUS = { street: 12, areaMin: 50, areaMax: 500 };
 const DATA_KEY = 'walk-roulette';
 const GAME_KEY = 'walk-roulette-game';
 
-export const emptyData = (): Data => ({ version: 1, mph: MPH.default, walks: [], blocks: [] });
+export const emptyData = (): Data => ({ version: 1, mph: MPH.default, walks: [], blocks: [], prefs: { ...DEFAULT_PREFS } });
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const within = (value: unknown, min: number, max: number): value is number =>
@@ -48,9 +49,16 @@ export function parseData(text: string): Data {
     Array.isArray(value.walks) &&
     value.walks.every(isWalk) &&
     Array.isArray(value.blocks) &&
-    value.blocks.every(isBlock);
+    value.blocks.every(isBlock) &&
+    (value.prefs === undefined || isWalkPrefs(value.prefs));
   if (!valid) throw new Error('Not a Walk Roulette export');
-  return value as Data;
+  return {
+    version: 1,
+    mph: value.mph as number,
+    walks: value.walks as Walk[],
+    blocks: value.blocks as Block[],
+    prefs: value.prefs ? { ...(value.prefs as WalkPrefs) } : { ...DEFAULT_PREFS },
+  };
 }
 
 function mergeById<T extends { id: string }>(current: T[], incoming: T[]): T[] {
@@ -64,6 +72,7 @@ export function mergeData(current: Data, incoming: Data): Data {
     mph: incoming.mph,
     walks: mergeById(current.walks, incoming.walks).sort((a, b) => b.walkedAt.localeCompare(a.walkedAt)),
     blocks: mergeById(current.blocks, incoming.blocks),
+    prefs: { ...incoming.prefs },
   };
 }
 

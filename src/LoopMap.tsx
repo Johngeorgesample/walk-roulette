@@ -3,6 +3,7 @@ import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef } from 'react';
 import { type Circle, circleRing, type LngLat } from './metrics.ts';
+import type { PitStop } from './scoring.ts';
 
 const TILE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const PITTSBURGH: LngLat = [-79.99, 40.44];
@@ -23,6 +24,7 @@ type Props = {
   line: LngLat[] | null;
   blocked: Circle[];
   pin: LngLat | null;
+  pitStop?: PitStop | null;
   me: LngLat | null;
   meIsStale: boolean;
   follow: boolean;
@@ -101,16 +103,20 @@ async function loadTiles(map: maplibregl.Map, isGone: () => boolean) {
   }
 }
 
-function useMarker(map: React.RefObject<maplibregl.Map | null>, point: LngLat | null, className: string) {
+function useMarker(map: React.RefObject<maplibregl.Map | null>, point: LngLat | null, className: string, label?: string) {
   useEffect(() => {
     if (!map.current || !point) return;
     const element = Object.assign(document.createElement('div'), { className });
+    if (label) {
+      element.textContent = label;
+      element.title = label;
+    }
     const marker = new maplibregl.Marker({ element }).setLngLat(point).addTo(map.current);
     return () => void marker.remove();
-  }, [map, point, className]);
+  }, [map, point, className, label]);
 }
 
-export function LoopMap({ line, blocked, pin, me, meIsStale, follow, initialCenter, onTap }: Props) {
+export function LoopMap({ line, blocked, pin, pitStop = null, me, meIsStale, follow, initialCenter, onTap }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map>(null);
   const latest = useRef({ line, blocked, onTap });
@@ -139,10 +145,13 @@ export function LoopMap({ line, blocked, pin, me, meIsStale, follow, initialCent
       setSource(created, 'blocked', circleData(latest.current.blocked));
     });
     created.on('click', ({ lngLat }) => latest.current.onTap([lngLat.lng, lngLat.lat]));
+    const observer = new ResizeObserver(() => created.resize());
+    observer.observe(container.current!);
     map.current = created;
     loadTiles(created, () => gone);
     return () => {
       gone = true;
+      observer.disconnect();
       created.remove();
     };
     // The map outlives every prop change; the effects below feed it updates.
@@ -167,6 +176,7 @@ export function LoopMap({ line, blocked, pin, me, meIsStale, follow, initialCent
   }, [follow]);
 
   useMarker(map, pin, 'start-marker');
+  useMarker(map, pitStop?.point ?? null, 'pit-stop-marker', pitStop ? '★' : undefined);
   useMarker(map, me, meIsStale ? 'me-marker stale' : 'me-marker');
 
   return <div ref={container} className="map" role="region" aria-label="Map" />;

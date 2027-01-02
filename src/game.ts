@@ -1,7 +1,7 @@
 import type { LngLat } from './metrics.ts';
 import type { Loop } from './scoring.ts';
 
-export type Found = { start: LngLat; targetMinutes: number; loop: Loop };
+export type Found = { start: LngLat; targetMinutes: number; targetLabel?: string; loop: Loop };
 
 export type Game =
   | { phase: 'choose' }

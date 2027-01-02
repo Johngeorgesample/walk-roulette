@@ -1,4 +1,5 @@
 import { type ChangeEvent, type RefObject, useState } from 'react';
+import { activePrefCount, DEFAULT_PREFS, type WalkPrefs } from './prefs.ts';
 import { type Data, MPH, mergeData, parseData } from './store.ts';
 
 const miles = (meters: number) => `${(meters / 1609.344).toFixed(1)} mi`;
@@ -34,6 +35,188 @@ function Pace({ data, save }: Omit<Props, 'dialog'>) {
         <output>{data.mph} mph</output>
         <button onClick={() => change(MPH.step)} disabled={data.mph >= MPH.max} aria-label="Faster">+</button>
       </div>
+    </section>
+  );
+}
+
+type Choice<T extends string> = { value: T; label: string };
+
+function ChoiceRow<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  compact = false,
+}: {
+  label: string;
+  value: T;
+  options: Choice<T>[];
+  onChange: (next: T) => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className="pref-group">
+      <p className="pref-label">{label}</p>
+      <div className={compact ? 'pref-wrap' : 'row'} role="group" aria-label={label}>
+        {options.map((opt) => (
+          <button key={opt.value} type="button" aria-pressed={value === opt.value} onClick={() => onChange(opt.value)}>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WalkPreferences({ data, save }: Omit<Props, 'dialog'>) {
+  const { prefs } = data;
+  const update = (patch: Partial<WalkPrefs>) => save({ ...data, prefs: { ...prefs, ...patch } });
+  const hasCustom = activePrefCount(prefs) > 0 || prefs.targetUnit !== DEFAULT_PREFS.targetUnit;
+
+  return (
+    <section id="walk-settings">
+      <div className="section-head">
+        <h3>Walk settings</h3>
+        {hasCustom && (
+          <button type="button" className="reset-btn" onClick={() => save({ ...data, prefs: { ...DEFAULT_PREFS } })}>
+            Reset
+          </button>
+        )}
+      </div>
+
+      <ChoiceRow
+        label="Measure walks by"
+        value={prefs.targetUnit}
+        options={[
+          { value: 'minutes', label: 'Minutes' },
+          { value: 'miles', label: 'Miles' },
+          { value: 'steps', label: 'Steps' },
+        ]}
+        onChange={(targetUnit) => update({ targetUnit })}
+      />
+
+      <ChoiceRow
+        label="Environment"
+        value={prefs.setting}
+        options={[
+          { value: 'any', label: 'Any' },
+          { value: 'nature', label: 'Nature' },
+          { value: 'urban', label: 'Urban' },
+        ]}
+        onChange={(setting) => update({ setting })}
+      />
+
+      <ChoiceRow
+        label="Hills & incline"
+        value={prefs.incline}
+        options={[
+          { value: 'any', label: 'Any' },
+          { value: 'flat', label: 'Flat' },
+          { value: 'hilly', label: 'Hilly' },
+        ]}
+        onChange={(incline) => update({ incline })}
+      />
+
+      <div className="pref-group">
+        <p className="pref-label">Surface, lighting & scenery</p>
+        <div className="pref-wrap" role="group" aria-label="Surface, lighting and scenery">
+          <button
+            type="button"
+            aria-pressed={prefs.pavedOnly}
+            onClick={() => update({ pavedOnly: !prefs.pavedOnly, ...(!prefs.pavedOnly && prefs.stairs === 'seek' ? { stairs: 'avoid' } : {}) })}
+          >
+            Paved / stroller
+          </button>
+          <button type="button" aria-pressed={prefs.afterDark} onClick={() => update({ afterDark: !prefs.afterDark })}>
+            After dark
+          </button>
+          <button type="button" aria-pressed={prefs.nearWater} onClick={() => update({ nearWater: !prefs.nearWater })}>
+            Near water
+          </button>
+        </div>
+      </div>
+
+      <ChoiceRow
+        label="Stairs"
+        value={prefs.stairs}
+        options={[
+          { value: 'any', label: 'Any' },
+          { value: 'avoid', label: 'Avoid' },
+          { value: 'seek', label: 'Seek out' },
+        ]}
+        onChange={(stairs) => update({ stairs, ...(stairs === 'seek' ? { pavedOnly: false } : {}) })}
+      />
+
+      <ChoiceRow
+        label="Traffic & quietness"
+        value={prefs.traffic}
+        options={[
+          { value: 'quiet', label: 'Quiet' },
+          { value: 'balanced', label: 'Balanced' },
+          { value: 'main_ok', label: 'Main OK' },
+        ]}
+        onChange={(traffic) => update({ traffic })}
+      />
+
+      <ChoiceRow
+        label="Exploration"
+        value={prefs.novelty}
+        options={[
+          { value: 'any', label: 'Repeats OK' },
+          { value: 'prefer_new', label: 'Prefer new' },
+          { value: 'uncharted', label: 'Uncharted' },
+        ]}
+        onChange={(novelty) => update({ novelty })}
+      />
+
+      <ChoiceRow
+        label="Direction nudge"
+        value={prefs.direction}
+        options={[
+          { value: 'any', label: 'Any' },
+          { value: 'N', label: 'N' },
+          { value: 'E', label: 'E' },
+          { value: 'S', label: 'S' },
+          { value: 'W', label: 'W' },
+        ]}
+        onChange={(direction) => update({ direction })}
+      />
+
+      <ChoiceRow
+        label="Route feel"
+        value={prefs.turns}
+        options={[
+          { value: 'any', label: 'Any' },
+          { value: 'simple', label: 'Simple turns' },
+          { value: 'meandering', label: 'Meandering' },
+        ]}
+        onChange={(turns) => update({ turns })}
+      />
+
+      <ChoiceRow
+        label="Loop shape"
+        value={prefs.loopStyle}
+        options={[
+          { value: 'strict', label: 'Strict loop' },
+          { value: 'balanced', label: 'Balanced' },
+          { value: 'lollipop_ok', label: 'Lollipop OK' },
+        ]}
+        onChange={(loopStyle) => update({ loopStyle })}
+      />
+
+      <ChoiceRow
+        label="Surprise pit stop"
+        value={prefs.pitStop}
+        compact
+        options={[
+          { value: 'none', label: 'None' },
+          { value: 'coffee', label: 'Coffee' },
+          { value: 'park', label: 'Park' },
+          { value: 'bakery', label: 'Bakery' },
+          { value: 'viewpoint', label: 'Viewpoint' },
+        ]}
+        onChange={(pitStop) => update({ pitStop })}
+      />
     </section>
   );
 }
@@ -111,6 +294,7 @@ export function Menu({ dialog, data, save }: Props) {
         <Walks data={data} />
         <Blocks data={data} save={save} />
         <Pace data={data} save={save} />
+        <WalkPreferences data={data} save={save} />
         <Backup data={data} save={save} />
       </div>
       <form method="dialog"><button className="primary">Done</button></form>

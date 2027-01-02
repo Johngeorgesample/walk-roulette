@@ -28,10 +28,11 @@ export async function findLoop(start: LngLat, targetMinutes: number, data: Data,
     start,
     distance: (targetMinutes / 60) * data.mph * METERS_PER_MILE,
     avoid: blockCircles(data.blocks).filter(({ center }) => meters(center, start) < NEARBY_M),
+    prefs: data.prefs,
   });
   const walked = data.walks.map(({ line }) => line);
   const loops = candidates.map((candidate) => measure(candidate, data.mph, walked));
-  const best = pickBest(loops, targetMinutes, previous);
+  const best = pickBest(loops, targetMinutes, previous, data.prefs);
   if (!best) throw new Error(previous ? 'No different loop turned up. You still have your re-roll.' : MESSAGES[404]);
   return best;
 }
